@@ -1,0 +1,42 @@
+name: Validate Extension
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check content.js
+          node --check popup.js
+
+      - name: Validate manifest and icons
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+          const paths = [
+            ...Object.values(manifest.icons || {}),
+            ...Object.values(manifest.action?.default_icon || {})
+          ];
+          for (const path of paths) {
+            if (!fs.existsSync(path)) {
+              throw new Error(`Missing icon: ${path}`);
+            }
+          }
+          console.log(`manifest ok: ${manifest.name} ${manifest.version}`);
+          NODE
